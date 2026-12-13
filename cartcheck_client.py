@@ -3,13 +3,14 @@ import argparse
 import base64
 import hashlib
 import json
+import os
 import re
 import sys
 import zipfile
 import zlib
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ORIGIN = 'https://cartcheck-lab.blue-goby-6149.chatgpt.site'
 RESOURCE = ORIGIN + '/v1/cartcheck'
@@ -58,9 +59,16 @@ def quote():
             return inspect_quote(read_small(response), response.headers.get('Payment-Required'))
 
 
+def unique(pairs):
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError('Duplicate key')
+    return result
+
+
 def inspect_invoice(data):
     """Recompute the invoice in integer raw units. Never return the token."""
-    q = json.loads(data)
+    q = json.loads(data, object_pairs_hook=unique)
     expected = dict(method='GET', network='nano:mainnet', asset='XNO', resource=NANO,
                     info=NANO + '/info', status=NANO + '/status', payTo=RECEIVER,
                     sha256=DIGEST, filename=ARCHIVE)
@@ -84,7 +92,7 @@ def verify_bytes(data):
 
 
 def decode_delivery(raw):
-    delivery = json.loads(raw)
+    delivery = json.loads(raw, object_pairs_hook=unique)
     if delivery.get('network') == 'nano:mainnet':
         valid = (re.fullmatch(r'[0-9a-fA-F]{64}', delivery['transaction']) and
                  re.fullmatch(r'3999999[0-9]{23}', delivery['amount_raw']))
@@ -96,20 +104,69 @@ def decode_delivery(raw):
     return verify_bytes(base64.b64decode(delivery['zipBase64'], validate=True))
 
 
+def save_private(data, dest):
+    with open(dest, 'xb', opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
+        f.write(data)
+
+
 def save_verified(data, dest):
     verify_bytes(data)
-    with dest.open('xb') as f:
-        f.write(data)
+    save_private(data, dest)
+
+
+def new_invoice(dest):
+    """Store a checked 402 response for the fixed public resource. No payment."""
+    if dest.exists():
+        raise FileExistsError()
+    try:
+        with build_opener(NoRedirect()).open(NANO, timeout=20):
+            raise ValueError('Expected an invoice')
+    except HTTPError as response:
+        with response:
+            if response.code != 402 or response.geturl() != NANO:
+                raise ValueError('No invoice')
+            data = read_small(response)
+    raw = inspect_invoice(data)
+    save_private(data, dest)
+    return raw
+
+
+def fetch_nano(data, block, dest):
+    """Fetch an existing purchase once. No wallet access, redirects or retries."""
+    raw = inspect_invoice(data)
+    if not re.fullmatch('[a-fA-F0-9]{64}', block) or int(block, 16) == 0:
+        raise ValueError('Expected the public send hash')
+    if dest.exists():
+        raise FileExistsError()
+    req = Request(NANO, method='GET')
+    req.add_unredirected_header('X-Nano-Block', block.upper())
+    req.add_unredirected_header('X-CartCheck-Recovery', json.loads(data)['invoice_token'])
+    try:
+        with build_opener(NoRedirect()).open(req, timeout=30) as response:
+            if response.geturl() != NANO:
+                raise ValueError('Unexpected delivery address')
+            if response.status == 202:
+                return 'Pending. Retry later with this same invoice and send hash. Do not pay again.'
+            if response.status != 200:
+                raise ValueError('Unexpected delivery reply')
+            reply = read_small(response)
+    except HTTPError as error:
+        with error:
+            if error.code == 422:
+                return 'Stop. Check the original invoice, amount, destination and block. Do not pay again.'
+            if error.code == 409:
+                return 'Check the original invoice and seven-day recovery window. Do not pay again.'
+            return 'Delivery unavailable. Keep the original invoice and block. Do not pay again.'
+    info = json.loads(reply, object_pairs_hook=unique)
+    if (info.get('network') != 'nano:mainnet' or info.get('transaction') != block.upper()
+            or info.get('amount_raw') != raw):
+        raise ValueError('Delivery does not match this invoice and send')
+    save_verified(decode_delivery(reply), dest)
+    return None
 
 
 def report_status(path):
     """Read only the two outcomes, without extracting or displaying any evidence."""
-    def unique(pairs):
-        result = dict(pairs)
-        if len(result) != len(pairs):
-            raise ValueError('Duplicate key')
-        return result
-
     def outcomes(stream):
         data = stream.read(131073)
         if len(data) > 131072:
@@ -160,6 +217,12 @@ def run():
     sub.add_parser('quote', help='Read the free quote. No wallet or payment.')
     invoice = sub.add_parser('nano-invoice', help='Check a private Nano invoice offline')
     invoice.add_argument('file', type=Path)
+    bill = sub.add_parser('nano-quote', help='Save a fresh quote in a private file. No payment.')
+    bill.add_argument('--out', type=Path, required=True)
+    fetch = sub.add_parser('nano-fetch', help='Use an existing paid invoice and public send hash to collect the ZIP')
+    fetch.add_argument('file', type=Path, help='Your original invoice JSON')
+    fetch.add_argument('--block', required=True, help='Public 64-hex Nano send block hash. Never supply a seed.')
+    fetch.add_argument('--out', type=Path, required=True)
     check = sub.add_parser('verify', help='Check a local ZIP against the pinned hash')
     check.add_argument('file', type=Path)
     status = sub.add_parser('status', help='Exit 0 for two passes, 1 for FAIL, 2 for invalid input or 3 for BLOCKED')
@@ -170,6 +233,12 @@ def run():
     opt = parser.parse_args()
     if opt.command == 'status':
         sys.exit(status_command(opt.file))
+    if opt.command == 'nano-quote':
+        raw = new_invoice(opt.out)
+        print('Private invoice saved. No payment sent.')
+        print('Recipient', RECEIVER)
+        print('Integer raw', raw)
+        return
     if opt.command == 'quote':
         payment = quote()
         print('HTTP 402  |  Base mainnet  |  0.10 USDC  |  No payment submitted')
@@ -185,7 +254,12 @@ def run():
         print('Recipient', RECEIVER)
         print('Keep the original invoice private. No payment submitted.')
         return
-    if opt.command == 'save':
+    if opt.command == 'nano-fetch':
+        problem = fetch_nano(data, opt.block, opt.out)
+        if problem:
+            sys.exit(problem)
+        print('Saved', opt.out)
+    elif opt.command == 'save':
         save_verified(decode_delivery(data), opt.out)
         print('Saved', opt.out)
     else:
@@ -199,4 +273,4 @@ if __name__ == '__main__':
     except FileExistsError:
         sys.exit('Output exists. Select a new path with --out.')
     except (ValueError, KeyError, AttributeError, TypeError, RecursionError, OSError):
-        sys.exit('Check failed. Check the response, connection or file path. No payment was sent.')
+        sys.exit('Check failed. Check the response, connection or file path. This client sends no payments. If already paid, do not pay again.')

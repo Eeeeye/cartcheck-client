@@ -170,3 +170,99 @@ class ReportChecks(unittest.TestCase):
             with zipfile.ZipFile(zpath, 'w', compression=zipfile.ZIP_DEFLATED) as z:
                 z.writestr('report.json', b'x' * 131073)
             self.assertEqual(self.command(zpath).returncode, 2)
+
+
+class NanoCollection(unittest.TestCase):
+    def response(self, code, body, url=client.NANO):
+        if code >= 300:
+            return client.HTTPError(url, code, 'remote response', {}, io.BytesIO(body))
+        stream = io.BytesIO(body)
+        stream.geturl = lambda: url
+        stream.status = code
+        return stream
+
+    def test_new_invoice(self):
+        import os
+        data = json.dumps(nano_example()).encode()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(client, 'build_opener') as opener:
+            path = Path(tmp) / 'invoice.json'
+            call = opener.return_value.open
+            call.side_effect = self.response(402, data)
+            self.assertEqual(client.new_invoice(path), nano_example()['amount_raw'])
+            self.assertEqual(path.read_bytes(), data)
+            if os.name == 'posix':
+                self.assertEqual(path.stat().st_mode & 0o077, 0)
+            with self.assertRaises(FileExistsError):
+                client.new_invoice(path)
+            call.assert_called_once_with(client.NANO, timeout=20)
+
+    def test_do_not_replace_invoice(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(client, 'build_opener') as opener:
+            path = Path(tmp) / 'invoice.json'
+            q = nano_example()
+            cases = [(402, json.dumps(q), 'https://example.invalid/'),
+                     (307, json.dumps(q), client.NANO),
+                     (402, json.dumps(dict(q, amount_raw='0')), client.NANO),
+                     (402, '{"asset":"XNO",'+json.dumps(q)[1:], client.NANO)]
+            for code, data, u in cases:
+                opener.return_value.open.side_effect = self.response(code, data.encode(), u)
+                with self.assertRaises(ValueError):
+                    client.new_invoice(path)
+                self.assertFalse(path.exists())
+
+    def test_existing_purchase(self):
+        data = json.dumps(nano_example()).encode()
+        block = 'ab' * 32
+        answer = dict(sha256=client.DIGEST, filename=client.ARCHIVE, network='nano:mainnet',
+                      transaction=block.upper(), amount_raw=nano_example()['amount_raw'], zipBase64='Zg==')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(client, 'build_opener') as opener:
+            path = Path(tmp) / 'download.zip'
+            call = opener.return_value.open
+            call.return_value = self.response(200, json.dumps(answer).encode())
+            with patch.object(client, 'verify_bytes', side_effect=lambda x: x):
+                self.assertIsNone(client.fetch_nano(data, block, path))
+            self.assertEqual(path.read_bytes(), b'f')
+            req = call.call_args.args[0]
+            self.assertEqual(req.get_method(), 'GET')
+            self.assertEqual(req.full_url, client.NANO)
+            self.assertEqual(req.headers, {})
+            headers = {k.lower(): v for k, v in req.unredirected_hdrs.items()}
+            self.assertEqual(headers, {'x-cartcheck-recovery': nano_example()['invoice_token'],
+                                       'x-nano-block': block.upper()})
+            with self.assertRaises(FileExistsError):
+                client.fetch_nano(data, block, path)
+            self.assertEqual(call.call_count, 1)
+
+    def test_refuse_mismatch(self):
+        data = json.dumps(nano_example()).encode()
+        block = 'ab' * 32
+        with tempfile.TemporaryDirectory() as tmp, patch.object(client, 'build_opener') as opener:
+            path = Path(tmp) / 'download.zip'
+            for bad in ['00' * 32, 'https://example.invalid', block[:-1], block + '\n']:
+                with self.assertRaises(ValueError):
+                    client.fetch_nano(data, bad, path)
+            opener.return_value.open.assert_not_called()
+            d = dict(sha256=client.DIGEST, filename=client.ARCHIVE, network='nano:mainnet',
+                     transaction=block.upper(), amount_raw=nano_example()['amount_raw'], zipBase64='Zg==')
+            for invalid in [dict(d, transaction='BB' * 32), dict(d, amount_raw='3'), d]:
+                opener.return_value.open.return_value = self.response(200, json.dumps(invalid).encode())
+                with self.assertRaises(ValueError):
+                    client.fetch_nano(data, block, path)
+                self.assertFalse(path.exists())
+
+    def test_no_retry(self):
+        data = json.dumps(nano_example()).encode()
+        for status in [202, 302, 307, 409, 422, 503]:
+            with tempfile.TemporaryDirectory() as tmp, patch.object(client, 'build_opener') as opener:
+                path = Path(tmp) / 'download.zip'
+                response = self.response(status, b'server message must stay private')
+                call = opener.return_value.open
+                if status == 202:
+                    call.return_value = response
+                else:
+                    call.side_effect = response
+                msg = client.fetch_nano(data, 'ab' * 32, path)
+                self.assertIn('not pay again', msg)
+                self.assertNotIn('server message', msg)
+                self.assertFalse(path.exists())
+                self.assertEqual(call.call_count, 1)

@@ -13,7 +13,7 @@ Open [fixture.html](examples/fixture.html) locally and press **+**. The simulate
 
 ## Free client
 
-Use Python 3.9 or later with the standard library. The client only reads an unsigned quote or checks local files. It has no wallet access and cannot make a payment. Tests run offline.
+Use Python 3.9 or later with the standard library. The client reads unsigned quotes, retrieves existing Nano purchases on request and checks local files. It has no wallet access and cannot make a payment. Tests run offline.
 
 ```sh
 python3 -m unittest
@@ -23,6 +23,8 @@ python3 cartcheck_client.py quote
 A successful quote check expects HTTP 402 with matching JSON and `PAYMENT-REQUIRED` header. It checks the origin, currency, recipient, amount and time limit against the v1.0 offer in the code.
 
 ## Offline reporting kit
+
+[Pursekeeper tested one purchase](https://github.com/pursekeeper/api/issues/148#issuecomment-7680832321) to verify its directory listing. The buyer reported that the ZIP matched the published digest and that 38 additional checks passed. The [follow-up](https://github.com/pursekeeper/api/issues/148#issuecomment-7680920131) covers CI exit codes and how to handle invoice mismatches.
 
 The toolkit costs **0.10 USDC on Base** or **up to 0.40 XNO on Nano**. Choose one payment method per purchase. Both deliver the same archive.
 
@@ -44,19 +46,26 @@ Use a separate compatible x402 client with explicit approval for a single purcha
 
 ### Nano
 
-Read the [Nano instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/info) and check [node availability](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/status) first. Use a plain GET to `https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano`. Save the HTTP 402 JSON in a private file outside this repository. Every GET without headers creates a different invoice. Keep the original.
+Read the [Nano instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/info) and check [node availability](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/status) first. The following command saves the private HTTP 402 JSON outside this repository. It makes a plain GET to `https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano`. Each request without headers creates a different invoice. Keep the original. If you already have an invoice, skip the first command.
 
 ```sh
+python3 cartcheck_client.py nano-quote --out ../invoice.json
 python3 cartcheck_client.py nano-invoice ../invoice.json
 ```
 
 The offline check compares the recipient, download details and SHA-256 digest with this release. It recomputes the amount in integer raw units without displaying the secret invoice token. For an approved purchase use only a wallet that supports the exact raw amount. Never round it or use a floating-point conversion. The transfer is irreversible. Keep both the invoice token and the send hash to retrieve the file. If confirmation takes time, retry the same pair without paying again.
 
+If you already paid, use the **public send block hash** from your transaction. The client sends the invoice token and hash as headers only to the CartCheck Nano endpoint. It checks the reply and ZIP digest before writing a new file. Never pass a seed, private key or recovery phrase.
+
+```sh
+python3 cartcheck_client.py nano-fetch ../invoice.json --block PUBLIC_SEND_BLOCK_HASH --out ../cartcheck-1.0.zip
+```
+
 A 202 response means that the server still needs confirmation. Keep the same two headers and retry later. On 422, stop retrying and compare the exact public block, original private invoice, destination and raw amount. A 409 calls for checking the original recovery token and the seven-day recovery window. Never pay a second time.
 
 ### Check your download
 
-For either method, save the successful HTTP 200 response body as `delivery.json` outside your checkout. Then run the following from this directory, adjusting local paths as needed.
+If you used `nano-fetch`, the ZIP is already checked and saved. If you collected the reply manually, save the successful HTTP 200 response body as `delivery.json` outside your checkout. Then run the following from this directory, adjusting local paths as needed.
 
 ```sh
 python3 cartcheck_client.py save ../delivery.json --out ../cartcheck-1.0.zip
@@ -83,6 +92,10 @@ python3 cartcheck_client.py status /path/to/report.zip
 | 3 | At least one check was blocked and neither failed |
 
 Try `python3 cartcheck_client.py status examples/report.json` without a purchase. It prints `PASS / FAIL` and exits 1. A ZIP must contain a single top-level `report.json`. The client reads the two statuses directly, never extracts the archive and never prints the evidence. Use reports from a trusted run. This command reads outcomes without recalculating them.
+
+## Quantity discounts and shipping
+
+For a separate test involving shipping thresholds, try the [six free CartCheck Cases rows](https://cartcheck-cases.worker.beacon.host/). The example shows how a one-cent difference in the discount changes shipping by $5.99. This optional API is separate from the Python archive.
 
 ## Support
 
