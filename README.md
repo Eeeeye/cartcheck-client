@@ -52,6 +52,8 @@ python3 cartcheck_client.py nano-invoice ../invoice.json
 
 The offline check compares the recipient, download details and SHA-256 digest with this release. It recomputes the amount in integer raw units without displaying the secret invoice token. For an approved purchase use only a wallet that supports the exact raw amount. Never round it or use a floating-point conversion. The transfer is irreversible. Keep both the invoice token and the send hash to retrieve the file. If confirmation takes time, retry the same pair without paying again.
 
+A 202 response means that the server still needs confirmation. Keep the same two headers and retry later. On 422, stop retrying and compare the exact public block, original private invoice, destination and raw amount. A 409 calls for checking the original recovery token and the seven-day recovery window. Never pay a second time.
+
 ### Check your download
 
 For either method, save the successful HTTP 200 response body as `delivery.json` outside your checkout. Then run the following from this directory, adjusting local paths as needed.
@@ -64,6 +66,23 @@ python3 cartcheck_client.py verify ../cartcheck-1.0.zip
 The client refuses to overwrite an existing file. A matching digest verifies the file contents. For a payment receipt, check the transaction independently on the network you used.
 
 After extracting the purchased archive into a separate directory you can run `python3 cartcheck.py --self-test`, then `python3 cartcheck.py /path/to/examples/observations.json report.zip`. The supplied fixture should produce `PASS / FAIL`.
+
+## Report exit codes
+
+The paid v1.0 command exits 0 when it writes a report. That report may contain a failed test. For continuous integration, run this free check after a successful export.
+
+```sh
+python3 cartcheck_client.py status /path/to/report.zip
+```
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Both checks passed |
+| 1 | At least one check failed, including a failure alongside a blocked check |
+| 2 | Invalid or unreadable input |
+| 3 | At least one check was blocked and neither failed |
+
+Try `python3 cartcheck_client.py status examples/report.json` without a purchase. It prints `PASS / FAIL` and exits 1. A ZIP must contain a single top-level `report.json`. The client reads the two statuses directly, never extracts the archive and never prints the evidence. Use reports from a trusted run. This command reads outcomes without recalculating them.
 
 ## Support
 

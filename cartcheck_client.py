@@ -1,10 +1,12 @@
-"""Inspect one CartCheck quote or validate one v1.0 download. Python 3.9+."""
+"""Check a CartCheck quote, v1.0 download or test report. Python 3.9+."""
 import argparse
 import base64
 import hashlib
 import json
 import re
 import sys
+import zipfile
+import zlib
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, build_opener
@@ -100,6 +102,58 @@ def save_verified(data, dest):
         f.write(data)
 
 
+def report_status(path):
+    """Read only the two outcomes, without extracting or displaying any evidence."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError('Duplicate key')
+        return result
+
+    def outcomes(stream):
+        data = stream.read(131073)
+        if len(data) > 131072:
+            raise ValueError('Report too large')
+        rows = json.loads(data.decode('utf-8'), object_pairs_hook=unique)
+        if not isinstance(rows, list) or len(rows) != 2:
+            raise ValueError('Expected two checks')
+        result = []
+        for row, scenario in zip(rows, ['Add one', 'Change quantity']):
+            if not isinstance(row, dict) or row.get('scenario') != scenario:
+                raise ValueError('Unexpected scenario')
+            if row.get('status') not in ('PASS', 'FAIL', 'BLOCKED'):
+                raise ValueError('Unexpected result')
+            result.append(row['status'])
+        return result
+
+    if path.suffix.lower() == '.json':
+        with path.open('rb') as f:
+            return outcomes(f)
+    if path.suffix.lower() != '.zip' or path.stat().st_size > 24 * 1024 ** 2:
+        raise ValueError('Expected a CartCheck report ZIP or JSON file')
+    with zipfile.ZipFile(path) as archive:
+        if archive.namelist().count('report.json') != 1:
+            raise ValueError('Expected one report.json')
+        member = archive.getinfo('report.json')
+        if (member.file_size > 131072 or member.flag_bits & 1
+                or member.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
+            raise ValueError('Unreadable report')
+        with archive.open(member) as f:
+            return outcomes(f)
+
+
+def status_command(path):
+    try:
+        results = report_status(path)
+    except (OSError, ValueError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error):
+        print('Invalid or unreadable CartCheck report.', file=sys.stderr)
+        return 2
+    print(' / '.join(results))
+    if 'FAIL' in results:
+        return 1
+    return 3 if 'BLOCKED' in results else 0
+
+
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -108,10 +162,14 @@ def run():
     invoice.add_argument('file', type=Path)
     check = sub.add_parser('verify', help='Check a local ZIP against the pinned hash')
     check.add_argument('file', type=Path)
+    status = sub.add_parser('status', help='Exit 0 for two passes, 1 for FAIL, 2 for invalid input or 3 for BLOCKED')
+    status.add_argument('file', type=Path, help='CartCheck report.zip or report.json')
     save = sub.add_parser('save', help='Validate the local HTTP 200 JSON response and write the ZIP')
     save.add_argument('file', type=Path)
     save.add_argument('--out', type=Path, default=Path(ARCHIVE))
     opt = parser.parse_args()
+    if opt.command == 'status':
+        sys.exit(status_command(opt.file))
     if opt.command == 'quote':
         payment = quote()
         print('HTTP 402  |  Base mainnet  |  0.10 USDC  |  No payment submitted')

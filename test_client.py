@@ -114,3 +114,59 @@ class TestClient(unittest.TestCase):
             self.assertIn(digest, r['evidence'])
         self.assertIn('USD 24.60', rows[1]['expected'])
         self.assertIn('USD 12.30', rows[1]['actual'])
+
+
+class ReportChecks(unittest.TestCase):
+    def command(self, path):
+        import subprocess
+        import sys
+        return subprocess.run([sys.executable, str(Path(client.__file__)), 'status', str(path)],
+                              capture_output=True, text=True, timeout=10)
+
+    def test_stale_fixture(self):
+        run = self.command(Path(__file__).parent / 'examples' / 'report.json')
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(run.stdout, 'PASS / FAIL\n')
+
+    def test_all_outcome_pairs_in_zip(self):
+        import itertools
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / 'report.zip'
+            for a, b in itertools.product(('PASS', 'FAIL', 'BLOCKED'), repeat=2):
+                rows = [{'scenario': 'Add one', 'status': a, 'evidence': 'private detail'},
+                        {'scenario': 'Change quantity', 'status': b}]
+                with zipfile.ZipFile(p, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+                    z.writestr('report.html', 'ignored')
+                    z.writestr('report.json', json.dumps(rows))
+                run = self.command(p)
+                expected = 1 if 'FAIL' in (a, b) else 3 if 'BLOCKED' in (a, b) else 0
+                self.assertEqual(run.returncode, expected)
+                self.assertEqual(run.stdout, a + ' / ' + b + '\n')
+                self.assertEqual(run.stderr, '')
+
+    def test_bad_reports(self):
+        import warnings
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            zpath = Path(tmp) / 'report.zip'
+            js = Path(tmp) / 'report.json'
+            for payload in [b'invalid', b'[]', b'{}', b'[{"status":"PASS"},null]',
+                            b'[{"scenario":"Add one","status":"FAIL","status":"PASS"},'
+                            b'{"scenario":"Change quantity","status":"PASS"}]',
+                            b'[' * 1500, b'x' * 131073]:
+                js.write_bytes(payload)
+                run = self.command(js)
+                self.assertEqual(run.returncode, 2)
+                self.assertEqual(run.stdout, '')
+            zpath.write_bytes(b'bad zip')
+            self.assertEqual(self.command(zpath).returncode, 2)
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore', UserWarning)
+                with zipfile.ZipFile(zpath, 'w') as z:
+                    z.writestr('report.json', b'[]')
+                    z.writestr('report.json', b'[]')
+            self.assertEqual(self.command(zpath).returncode, 2)
+            with zipfile.ZipFile(zpath, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+                z.writestr('report.json', b'x' * 131073)
+            self.assertEqual(self.command(zpath).returncode, 2)
