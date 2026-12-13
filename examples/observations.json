@@ -1,0 +1,22 @@
+{
+  "item": "Blue notebook",
+  "currency": "USD",
+  "places": 2,
+  "unit": "12.30",
+  "checks": [
+    {
+      "quantity": 1,
+      "unit": "12.30",
+      "discount": "0.00",
+      "subtotal": "12.30",
+      "png": "one.png"
+    },
+    {
+      "quantity": 2,
+      "unit": "12.30",
+      "discount": "0.00",
+      "subtotal": "12.30",
+      "png": "two.png"
+    }
+  ]
+}

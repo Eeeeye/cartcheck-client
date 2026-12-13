@@ -1,0 +1,18 @@
+[
+  {
+    "scenario": "Add one",
+    "steps": "Open an empty cart and add one Blue notebook.",
+    "expected": "Qty 1 at USD 12.30 less stated USD 0.00 = USD 12.30",
+    "actual": "Qty 1 at USD 12.30; subtotal USD 12.30",
+    "status": "PASS",
+    "evidence": "one.png SHA256 6efbe8cf59dbd3549d28989fe7cce0d5af774bc92ea8cccc43de05509e81e409"
+  },
+  {
+    "scenario": "Change quantity",
+    "steps": "Set Blue notebook quantity to 2 and wait for the cart to update.",
+    "expected": "Qty 2 at USD 12.30 less stated USD 0.00 = USD 24.60",
+    "actual": "Qty 2 at USD 12.30; subtotal USD 12.30",
+    "status": "FAIL",
+    "evidence": "two.png SHA256 ed1ea950f6d9ade5c8c5c1d6cfeec5d961aa5b2bfd778e425aac51c077c9b1fe"
+  }
+]

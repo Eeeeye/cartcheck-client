@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env*
+*.zip
+delivery*.json
+*.log
+*.key
+.DS_Store
