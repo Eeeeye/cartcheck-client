@@ -22,7 +22,49 @@ def b64(data):
     return base64.b64encode(data).decode()
 
 
+def nano_example():
+    # Public test token only. Never use a test fixture as a bill.
+    amount = '399999967555820186265124821500'
+    return dict(network='nano:mainnet', asset='XNO', payTo=client.RECEIVER, resource=client.NANO,
+                info=client.NANO + '/info', status=client.NANO + '/status', method='GET',
+                invoice_token='00' * 32, amount_raw=amount, amount_xno='0.' + amount,
+                sha256=client.DIGEST, filename=client.ARCHIVE)
+
+
 class TestClient(unittest.TestCase):
+    def test_private_invoice(self):
+        q = nano_example()
+        self.assertEqual(client.inspect_invoice(json.dumps(q)), q['amount_raw'])
+        for k, v in [('method', 'POST'), ('network', 'nano:test'), ('asset', 'USDC'),
+                     ('payTo', client.MERCHANT), ('resource', client.RESOURCE),
+                     ('status', 'https://example.invalid/'), ('invoice_token', 'ab' * 32),
+                     ('invoice_token', 'abcd'), ('amount_raw', int(q['amount_raw'])),
+                     ('amount_xno', str(float(q['amount_xno']))), ('sha256', 'e' * 64)]:
+            with self.subTest(k=k), self.assertRaises(ValueError):
+                client.inspect_invoice(json.dumps({**q, k: v}))
+
+    def test_invoice_output_redacted(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'invoice.json'
+            q = nano_example()
+            p.write_text(json.dumps(q))
+            with patch('sys.argv', ['client', 'nano-invoice', str(p)]), patch('sys.stdout', new=io.StringIO()) as result:
+                client.run()
+            self.assertIn(q['amount_raw'], result.getvalue())
+            self.assertNotIn(q['invoice_token'], result.getvalue())
+
+    def test_nano_delivery(self):
+        demo = b'local-only archive stand-in'
+        digest = hashlib.sha256(demo).hexdigest()
+        v = dict(filename=client.ARCHIVE, sha256=digest, amount_raw=nano_example()['amount_raw'],
+                 network='nano:mainnet', transaction='AB' * 32, zipBase64=b64(demo))
+        with patch.object(client, 'DIGEST', digest), patch.object(client, 'SIZE', len(demo)):
+            self.assertEqual(client.decode_delivery(json.dumps(v)), demo)
+            for k, bad in [('amount_raw', '1'), ('transaction', '0x' + 'AB' * 32),
+                           ('network', 'eip155:8453'), ('zipBase64', b64(demo[::-1]))]:
+                with self.subTest(k=k), self.assertRaises(ValueError):
+                    client.decode_delivery(json.dumps({**v, k: bad}))
+
     def test_quote(self):
         body = json.dumps(offer()).encode()
         self.assertEqual(client.inspect_quote(body, b64(body))['amount'], '100000')

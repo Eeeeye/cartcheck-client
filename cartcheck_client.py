@@ -11,6 +11,8 @@ from urllib.request import HTTPRedirectHandler, build_opener
 
 ORIGIN = 'https://cartcheck-lab.blue-goby-6149.chatgpt.site'
 RESOURCE = ORIGIN + '/v1/cartcheck'
+NANO = ORIGIN + '/v1/nano'
+RECEIVER = 'nano_15taz849zq8fu1twxewesonxnh9u4yrhr1dcan7o5ac3x449hc3futtcczy3'
 MERCHANT = '0xdA89C4b801F86d21522225DFA7988a7E7Ac1d403'
 USDC = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
 DIGEST = '220c0640c80e5841b418ede47d6e4c4d4ac44451fa4c766c850b42035fc28063'
@@ -54,6 +56,25 @@ def quote():
             return inspect_quote(read_small(response), response.headers.get('Payment-Required'))
 
 
+def inspect_invoice(data):
+    """Recompute the invoice in integer raw units. Never return the token."""
+    q = json.loads(data)
+    expected = dict(method='GET', network='nano:mainnet', asset='XNO', resource=NANO,
+                    info=NANO + '/info', status=NANO + '/status', payTo=RECEIVER,
+                    sha256=DIGEST, filename=ARCHIVE)
+    if not isinstance(q, dict) or any(q.get(k) != v for k, v in expected.items()):
+        raise ValueError('Unexpected Nano offer')
+    token = q.get('invoice_token')
+    if not isinstance(token, str) or not re.fullmatch('[0-9a-f]{64}', token):
+        raise ValueError('Missing or malformed private invoice')
+    preimage = '|'.join(['CartCheck/Nano/1', RECEIVER, DIGEST, token]).encode('utf-8')
+    discount = 1 + int.from_bytes(hashlib.sha256(preimage).digest(), 'big') % 10**23
+    amount = str(4 * 10**29 - discount)
+    if q.get('amount_raw') != amount or q.get('amount_xno') != '0.' + amount:
+        raise ValueError('Unexpected Nano amount or precision')
+    return amount
+
+
 def verify_bytes(data):
     if len(data) != SIZE or hashlib.sha256(data).hexdigest() != DIGEST:
         raise ValueError('File differs from CartCheck 1.0')
@@ -62,8 +83,13 @@ def verify_bytes(data):
 
 def decode_delivery(raw):
     delivery = json.loads(raw)
-    if (delivery['filename'] != ARCHIVE or delivery['sha256'] != DIGEST or
-            not re.fullmatch(r'0x[0-9a-fA-F]{64}', delivery['transaction'])):
+    if delivery.get('network') == 'nano:mainnet':
+        valid = (re.fullmatch(r'[0-9a-fA-F]{64}', delivery['transaction']) and
+                 re.fullmatch(r'3999999[0-9]{23}', delivery['amount_raw']))
+    else:
+        valid = (delivery.get('network', 'eip155:8453') == 'eip155:8453' and
+                 re.fullmatch(r'0x[0-9a-fA-F]{64}', delivery['transaction']))
+    if delivery['filename'] != ARCHIVE or delivery['sha256'] != DIGEST or not valid:
         raise ValueError('Incomplete delivery')
     return verify_bytes(base64.b64decode(delivery['zipBase64'], validate=True))
 
@@ -78,6 +104,8 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('quote', help='Read the free quote. No wallet or payment.')
+    invoice = sub.add_parser('nano-invoice', help='Check a private Nano invoice offline')
+    invoice.add_argument('file', type=Path)
     check = sub.add_parser('verify', help='Check a local ZIP against the pinned hash')
     check.add_argument('file', type=Path)
     save = sub.add_parser('save', help='Validate the local HTTP 200 JSON response and write the ZIP')
@@ -92,6 +120,13 @@ def run():
         return
     with opt.file.open('rb') as f:
         data = read_small(f)
+    if opt.command == 'nano-invoice':
+        raw = inspect_invoice(data)
+        print('Nano mainnet  |  0.' + raw + ' XNO  |  Offline check only')
+        print('Integer raw', raw)
+        print('Recipient', RECEIVER)
+        print('Keep the original invoice private. No payment submitted.')
+        return
     if opt.command == 'save':
         save_verified(decode_delivery(data), opt.out)
         print('Saved', opt.out)

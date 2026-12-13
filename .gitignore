@@ -3,6 +3,9 @@ __pycache__/
 .env*
 *.zip
 delivery*.json
+invoice*.json
+nano*.json
+*.headers
 *.log
 *.key
 .DS_Store

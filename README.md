@@ -13,7 +13,7 @@ Open [fixture.html](examples/fixture.html) locally and press **+**. The simulate
 
 ## Free client
 
-Use Python 3.9 or later with the standard library. The client only reads an unsigned quote or checks local files. It has no wallet access and cannot make a payment. The six tests run offline.
+Use Python 3.9 or later with the standard library. The client only reads an unsigned quote or checks local files. It has no wallet access and cannot make a payment. Tests run offline.
 
 ```sh
 python3 -m unittest
@@ -24,7 +24,11 @@ A successful quote check expects HTTP 402 with matching JSON and `PAYMENT-REQUIR
 
 ## Offline reporting kit
 
-The separate toolkit costs **0.10 USDC per download** on Base mainnet. It checks one fixed-price SKU in a single currency at quantities 1 and 2, subtracts each line discount, and bundles your two cropped PNGs with printable HTML and machine-readable JSON. It can record a blocked step. It uses the amounts you enter and cannot read prices from screenshots. Keep tax and shipping separate. Crop private details and remove sensitive metadata first.
+The toolkit costs **0.10 USDC on Base** or **up to 0.40 XNO on Nano**. Choose one payment method per purchase. Both deliver the same archive.
+
+The kit checks one fixed-price SKU in a single currency at quantities 1 and 2, subtracts each line discount, and bundles your two cropped PNGs with printable HTML and machine-readable JSON. It can record a blocked step. It uses the amounts you enter and cannot read prices from screenshots. Keep tax and shipping separate. Crop private details and remove sensitive metadata first.
+
+### Base
 
 | Field | Expected value |
 | --- | --- |
@@ -38,14 +42,26 @@ The separate toolkit costs **0.10 USDC per download** on Base mainnet. It checks
 
 Use a separate compatible x402 client with explicit approval for a single purchase. Payment may be irreversible. Before paying, read the [recovery procedure](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/info). Send a new secret 32-byte random value encoded as 64 hex digits in `X-CartCheck-Recovery` with the first paid request. Keep that value and the original authorization private. If delivery is interrupted, reuse those exact headers as described in the procedure. Do not pay again.
 
-Save the successful HTTP 200 response body as `delivery.json` outside your checkout. Then run the following from this directory, adjusting local paths as needed.
+### Nano
+
+Read the [Nano instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/info) and check [node availability](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano/status) first. Use a plain GET to `https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/nano`. Save the HTTP 402 JSON in a private file outside this repository. Every GET without headers creates a different invoice. Keep the original.
+
+```sh
+python3 cartcheck_client.py nano-invoice ../invoice.json
+```
+
+The offline check compares the recipient, download details and SHA-256 digest with this release. It recomputes the amount in integer raw units without displaying the secret invoice token. For an approved purchase use only a wallet that supports the exact raw amount. Never round it or use a floating-point conversion. The transfer is irreversible. Keep both the invoice token and the send hash to retrieve the file. If confirmation takes time, retry the same pair without paying again.
+
+### Check your download
+
+For either method, save the successful HTTP 200 response body as `delivery.json` outside your checkout. Then run the following from this directory, adjusting local paths as needed.
 
 ```sh
 python3 cartcheck_client.py save ../delivery.json --out ../cartcheck-1.0.zip
 python3 cartcheck_client.py verify ../cartcheck-1.0.zip
 ```
 
-The client refuses to overwrite an existing file. A matching digest verifies the file contents. A transaction hash in a JSON response alone cannot prove settlement. Check the transaction independently on Base if you need a payment receipt.
+The client refuses to overwrite an existing file. A matching digest verifies the file contents. For a payment receipt, check the transaction independently on the network you used.
 
 After extracting the purchased archive into a separate directory you can run `python3 cartcheck.py --self-test`, then `python3 cartcheck.py /path/to/examples/observations.json report.zip`. The supplied fixture should produce `PASS / FAIL`.
 
