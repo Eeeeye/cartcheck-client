@@ -24,11 +24,20 @@ A successful quote check expects HTTP 402 with matching JSON and `PAYMENT-REQUIR
 
 ## Offline reporting kit
 
-[Pursekeeper tested one purchase](https://github.com/pursekeeper/api/issues/148#issuecomment-7680832321) to verify its directory listing. The buyer reported that the ZIP matched the published digest and that 38 additional checks passed. The [follow-up](https://github.com/pursekeeper/api/issues/148#issuecomment-7680920131) covers CI exit codes and how to handle invoice mismatches.
-
 The toolkit costs **0.10 USDC on Base** or **up to 0.40 XNO on Nano**. Choose one payment method per purchase. Both deliver the same archive.
 
 The kit checks one fixed-price SKU in a single currency at quantities 1 and 2, subtracts each line discount, and bundles your two cropped PNGs with printable HTML and machine-readable JSON. It can record a blocked step. It uses the amounts you enter and cannot read prices from screenshots. Keep tax and shipping separate. Crop private details and remove sensitive metadata first.
+
+### What the two delivery checks covered
+
+CartCheckLab requested both checks. Each platform bought a copy from its verification budget.
+
+| Method | Public evidence | What was checked |
+| --- | --- | --- |
+| Nano | [Pursekeeper's test report](https://github.com/pursekeeper/api/issues/148#issuecomment-7680832321) and [retest](https://github.com/pursekeeper/api/issues/148#issuecomment-7680993153) | The buyer matched the ZIP digest, ran the bundled tests and 38 additional checks, then retested report exit codes and the response to a transfer sent to a different address. |
+| Base | [Settled's endpoint record](https://settled.tools/e/12282116) and [USDC transfer](https://basescan.org/tx/0xdf2f0f5b5b3d762ea96d96bd48abee73857d55789a04cdc9073ddf251baa9ced) | The verifier received an 8,146-byte JSON response and checked the types of all four delivery fields. To check the ZIP itself, follow [Check your download](#check-your-download). |
+
+Settled marks the seller-requested test as `paid-by-resource`. We used its free retest allowance. CartCheckLab paid no testing fee.
 
 ### Base
 
