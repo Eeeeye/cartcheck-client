@@ -1,22 +1,26 @@
 # CartCheck and Order Delta
 
-**Already bought Order Delta?** [Download the free offline checker](https://cartcheck-lab.blue-goby-6149.chatgpt.site/open-delivery.html) or save [open-delivery.html](open-delivery.html) from this repository. Open the downloaded HTML file in a desktop browser. Choose the JSON response from a successful purchase, then select **Save verified ZIP**. You can also check an existing ZIP. The checker works locally, without an account or a wallet.
+**Already bought Order Delta?** For a browser purchase, [reopen the order](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-download.html) in the same browser profile on the same device within seven days. Choose **Check original order**. This lookup needs no wallet signature. If you may have paid, do not approve a second payment.
+
+**Have a JSON receipt or ZIP?** [Download the free offline checker](https://cartcheck-lab.blue-goby-6149.chatgpt.site/open-delivery.html) or save [open-delivery.html](open-delivery.html) from this repository. Open it in a desktop browser. Select your JSON receipt and choose **Save verified ZIP**, or check a ZIP you already have. The checker works locally without an account or a wallet.
 
 The free tools verify an existing download. The apps that analyze your own data are sold separately.
 
 ## Order Delta for CSV reconciliation
 
-[Try five fictional order differences](https://cartcheck-lab.blue-goby-6149.chatgpt.site/compare.html) · [Download details and recovery](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info)
+[Try five fictional order differences](https://cartcheck-lab.blue-goby-6149.chatgpt.site/compare.html) · [Review the price and file](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-download.html) · [Product details](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info)
 
 Find missing orders, duplicates, and differences in gross sales and refunds. One **15 USDC** purchase on Base covers a reusable offline HTML app, a Node.js CLI, an n8n example and tests. Compare two UTF-8 exports with one row per order, up to 10,000 rows and 4 MiB per file.
 
-To check the public price, use Python 3.9 or later. The command only requests an unsigned quote.
+**Browser purchase.** Review the live quote, connect a compatible browser wallet on Base and verify the 15 USDC total, token and recipient. Approving in your wallet authorizes one transfer for processing. Save the ZIP and a private copy of the JSON receipt. Use a private device with browser storage enabled. Clearing site data removes local recovery.
+
+**Free quote.** With Python 3.9 or later, this command requests an unsigned quote and makes no payment.
 
 ```sh
 python3 cartcheck_client.py quote --product order-delta
 ```
 
-Use a separate x402 client for any purchase. Keep the original payment and recovery headers private. If a request is interrupted, follow the [recovery instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info) before attempting anything else. Do not pay twice.
+**Separate x402 v2 client.** You can also use the [direct endpoint](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta). Read the [recovery instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info) before paying. Keep the original payment and recovery headers private. Browser recovery only applies to purchases made in the browser checkout.
 
 If you prefer the command line, save the HTTP 200 JSON response as `delivery.json` outside this repository. These two commands run locally.
 
