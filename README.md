@@ -1,4 +1,33 @@
-# CartCheck for Python
+# CartCheck and Order Delta
+
+**Already bought Order Delta?** [Download the free offline checker](https://cartcheck-lab.blue-goby-6149.chatgpt.site/open-delivery.html) or save [open-delivery.html](open-delivery.html) from this repository. Open the downloaded HTML file in a desktop browser. Choose the JSON response from a successful purchase, then select **Save verified ZIP**. You can also check an existing ZIP. The checker works locally, without an account or a wallet.
+
+The free tools verify an existing download. The apps that analyze your own data are sold separately.
+
+## Order Delta for CSV reconciliation
+
+[Try five fictional order differences](https://cartcheck-lab.blue-goby-6149.chatgpt.site/compare.html) · [Download details and recovery](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info)
+
+Find missing orders, duplicates, and differences in gross sales and refunds. One **15 USDC** purchase on Base covers a reusable offline HTML app, a Node.js CLI, an n8n example and tests. Compare two UTF-8 exports with one row per order, up to 10,000 rows and 4 MiB per file.
+
+To check the public price, use Python 3.9 or later. The command only requests an unsigned quote.
+
+```sh
+python3 cartcheck_client.py quote --product order-delta
+```
+
+Use a separate x402 client for any purchase. Keep the original payment and recovery headers private. If a request is interrupted, follow the [recovery instructions](https://cartcheck-lab.blue-goby-6149.chatgpt.site/v1/order-delta/info) before attempting anything else. Do not pay twice.
+
+If you prefer the command line, save the HTTP 200 JSON response as `delivery.json` outside this repository. These two commands run locally.
+
+```sh
+python3 cartcheck_client.py save --product order-delta ../delivery.json --out ../Order-Delta-1.0.zip
+python3 cartcheck_client.py verify --product order-delta ../Order-Delta-1.0.zip
+```
+
+Both checkers expect a 31,148-byte ZIP with SHA-256 `e21d083a0eea87a9ca6c7cdb825eab1ca092a264aab27bda5ae9dac5aad4cfbb`. Extract the verified ZIP into a new folder and open `START-HERE.txt`. Check payment separately. Keep the JSON, CSVs and paid files out of public issues.
+
+## CartCheck for Python
 
 A shopper changes the quantity from one notebook to two. The quantity updates. The subtotal stays at $12.30. This small regression fixture lets you reproduce the discrepancy and see exactly what a CartCheck report records.
 
@@ -11,7 +40,7 @@ A shopper changes the quantity from one notebook to two. The quantity updates. T
 
 Open [fixture.html](examples/fixture.html) locally and press **+**. The simulated defect is intentional. Compare the [observations](examples/observations.json) with the [generated report](examples/report.json). All data in this example is fictional.
 
-## Free client
+### Free client
 
 Use Python 3.9 or later with the standard library. The client reads unsigned quotes, retrieves existing Nano purchases on request and checks local files. It has no wallet access and cannot make a payment. Tests run offline.
 
@@ -22,7 +51,7 @@ python3 cartcheck_client.py quote
 
 A successful quote check expects HTTP 402 with matching JSON and `PAYMENT-REQUIRED` header. It checks the origin, currency, recipient, amount and time limit against the v1.0 offer in the code.
 
-## Offline reporting kit
+### Offline reporting kit
 
 The toolkit costs **0.10 USDC on Base** or **up to 0.40 XNO on Nano**. Choose one payment method per purchase. Both deliver the same archive.
 
@@ -110,4 +139,4 @@ For a separate test involving shipping thresholds, try the [six free CartCheck C
 
 For help, [open an issue](https://github.com/Eeeeye/cartcheck-client/issues/new) with your Python version, command name and redacted error. Keep signed payment headers, private keys, recovery codes, delivery JSON, ZIPs and customer screenshots out of public issues.
 
-CartCheckLab built this tool and the sample with OpenAI Codex. This repository contains the free client and test fixture. You may use and adapt the purchased toolkit for your own work, including client reports. Resale and redistribution of the purchased toolkit are excluded.
+This repository contains the free checkers and a CartCheck test fixture. You may use and adapt the purchased toolkit for your own work, including client reports. Resale and redistribution of the purchased toolkit are excluded.

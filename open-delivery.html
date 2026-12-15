@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'sha256-sGfCDgAI0mVtuJXiF3TyA49OzO8VFrOsFqWodxMR2Zk='">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Open your download · Order Delta</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#123932;background:#e9eee7;font:100%/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--muted:#49635d;--rule:#cad8cf}
+body{margin:0;min-height:100vh;display:grid;align-content:center;padding:clamp(16px,5vw,64px)}
+main{width:min(840px,100%);margin:auto;min-width:0}
+header,footer,article{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{margin-bottom:24px}
+.brand{display:flex;align-items:center;gap:10px;font-size:1.27rem;font-weight:750;letter-spacing:-.045em}
+svg{display:block;flex:none}
+.note,dt,small{font:600 .77rem/1.45 ui-monospace,"SFMono-Regular",Consolas,monospace;text-transform:uppercase;letter-spacing:.07em}
+.note{color:#32594e;display:flex;gap:7px;align-items:center}
+.note::before{content:"";width:8px;height:8px;border-radius:50%;background:#177455}
+article{position:relative;overflow:hidden;background:#fffef8;align-items:stretch;gap:0;border-radius:4px;box-shadow:0 2px 3px #153e2b08,0 16px 42px #0b43250b}
+section{min-width:0;padding:clamp(24px,4vw,44px);flex:1}
+small{color:#0b6854}
+h1,p,dl,dd{margin:0}
+h1{font:normal clamp(2.15rem,5.2vw,3.8rem)/1.04 Georgia,"Times New Roman",serif;letter-spacing:-.04em;max-width:12ch;margin:21px 0 16px}
+p{color:var(--muted);max-width:48ch}
+button,a{font:inherit;cursor:pointer}
+button,.button{background:#0a5144;border:1px solid #0a5144;min-height:47px;color:white;font-weight:650;padding:11px 17px;letter-spacing:-.01em;border-radius:5px;text-decoration:none}
+button:hover,.button:hover{background:#123932}
+:focus-visible{outline:3px solid #1675b4;outline-offset:4px}
+button:disabled{opacity:.55;cursor:default}
+.actions{display:flex;gap:11px;align-items:center;flex-wrap:wrap;margin:24px 0 16px}
+#status{font-size:.96rem;min-height:3em;overflow-wrap:anywhere}
+#status[data-kind=error]{color:#942e20}
+#status[data-kind=good]{color:#046047;font-weight:600}
+#ticket{position:relative;width:33%;min-width:228px;padding:clamp(21px,3vw,34px);background:#f7faf0;border-left:2px dashed #bacabd;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+#ticket::before,#ticket::after{content:"";position:absolute;width:24px;height:24px;background:#e9eee7;border-radius:50%;left:-13px;top:-12px}
+#ticket::after{top:auto;bottom:-12px}
+dt{font-size:.71rem;color:#557065}
+dd{font-weight:655;letter-spacing:-.02em}
+dd+dt{margin-top:15px}
+code{font:normal .81rem/1.54 ui-monospace,"SFMono-Regular",Consolas,monospace;overflow-wrap:anywhere;display:block;margin-top:5px;color:#3a5d50}
+.seal{font:620 .84rem/1.35 ui-monospace,monospace;border-top:1px solid var(--rule);padding-top:14px;display:flex;gap:9px;align-items:center}
+[data-verified] .seal{color:#005841}
+[data-verified] button{color:#0a5144;background:transparent;border-color:var(--rule)}
+footer{font-size:.88rem;color:#456158;align-items:flex-start;margin-top:20px;flex-wrap:wrap}
+footer p{max-width:none}
+body[data-drag] article{outline:3px dashed #0b6854;outline-offset:5px}
+[hidden]{display:none!important}
+@media(max-width:690px){
+ body{align-content:start;padding:20px 14px}
+ main{max-width:500px}
+ header{margin:4px 0 16px}
+ .brand{font-size:1.11rem;gap:7px}
+ .note{font-size:.69rem}
+ article{display:block}
+ section{padding:25px 21px 16px}
+ h1{max-width:15ch;margin:12px 0}
+ #ticket{width:100%;min-width:0;border:0;border-top:2px dashed #bacabd;gap:14px;padding:20px 21px}
+ #ticket::before,#ticket::after{top:-13px;left:-12px}
+ #ticket::after{right:0;left:auto;width:12px;border-radius:12px 0 0 12px}
+ dl{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+ dt,dd{min-width:0;overflow-wrap:anywhere}
+ dt:first-child,dd:nth-child(2),dt:last-of-type,dd:last-child{grid-column:1/-1}
+ dt:nth-child(5){grid-column:2;grid-row:3}
+ .actions{margin:19px 0 14px}
+ dd+dt{margin-top:9px}
+ #status{min-height:0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#103e39"/><path d="M7 10h17M7 16h8M7 22h6" stroke="#fffef8" stroke-width="2.3"/><path d="m16 21 3 3 7-9" stroke="#c3fd83" stroke-width="2.5" fill="none"/></svg>CartCheck</div>
+<div class="note">Local files only</div>
+</header>
+<article id="card">
+<section>
+<small>Order Delta / 1.0</small>
+<h1>Open your download</h1>
+<p id="hint">Choose the JSON response from your purchase to save the ZIP. Already saved it? Choose the ZIP to check the file.</p>
+<input id="pick" type="file" accept=".json,.zip,application/json,application/zip" hidden>
+<div class="actions">
+<a class="button" id="save" href="#" download="Order-Delta-1.0.zip" hidden>Save verified ZIP</a>
+<button id="choose" type="button" disabled>Choose JSON or ZIP</button>
+</div>
+<p id="status" role="status" aria-live="polite" aria-atomic="true">You can also drop one file here. Your CSVs stay in your own folder.</p>
+<noscript>JavaScript is required. You can also use the Python checker.</noscript>
+</section>
+<aside id="ticket" aria-label="Expected file">
+<dl>
+<dt>Expected archive</dt><dd>Order-Delta-1.0.zip</dd>
+<dt>File size</dt><dd>31,148 bytes</dd>
+<dt>Format</dt><dd>ZIP</dd>
+<dt>SHA-256</dt><dd><code id="digest">e21d083a0eea87a9ca6c7cdb825eab1ca092a264aab27bda5ae9dac5aad4cfbb</code></dd>
+</dl>
+<div class="seal" id="seal">Awaiting file</div>
+</aside>
+</article>
+<footer><p>No uploads or wallet access. A file match confirms the contents. Check payment separately.</p></footer>
+</main>
+<script>
+(() => {
+ "use strict";
+ const byId = id => document.getElementById(id);
+ const choose = byId("choose"), pick = byId("pick"), save = byId("save"), card = byId("card");
+ const name = "Order-Delta-1.0.zip", size = 31148;
+ const hash = "e21d083a0eea87a9ca6c7cdb825eab1ca092a264aab27bda5ae9dac5aad4cfbb";
+ const message = (kind, text, seal) => {
+   byId("status").textContent = text;
+   byId("status").dataset.kind = kind;
+   byId("seal").textContent = seal;
+ };
+ window.addEventListener("dragover", e => e.preventDefault());
+ window.addEventListener("drop", e => e.preventDefault());
+ if (location.protocol !== "file:") {
+   message("error", "Download this checker first. Open the saved HTML file on your device.", "Local file required");
+   return;
+ }
+ if (!globalThis.crypto?.subtle || !globalThis.TextDecoder || !globalThis.URL?.createObjectURL) {
+   message("error", "Open this file in a current desktop browser or use the Python checker.", "Unsupported browser");
+   return;
+ }
+ const fail = text => message("error", text, "File not verified");
+ const invalid = "This file does not match Order Delta 1.0. Keep the original response and check your purchase. Do not pay again.";
+ let active = null, current = 0;
+ const clear = () => {
+   if (active) URL.revokeObjectURL(active);
+   active = null;
+   save.hidden = true;
+   save.removeAttribute("href");
+   card.removeAttribute("data-verified");
+   choose.textContent = "Choose JSON or ZIP";
+ };
+ async function check(files) {
+   const id = ++current;
+   clear();
+   if (!files || files.length !== 1) return fail("Choose a single JSON response or ZIP file.");
+   const file = files[0];
+   if (!file.size || file.size > 65536) return fail("The file is empty or larger than 64 KiB. Choose the original JSON response or ZIP.");
+   message("", "Checking the file on your device…", "Checking");
+   try {
+     const input = new Uint8Array(await file.arrayBuffer());
+     if (id !== current) return;
+     const archive = input[0] === 80 && input[1] === 75;
+     let bytes = input;
+     if (!archive) {
+       const raw = new TextDecoder("utf-8", {fatal:true}).decode(input);
+       const record = JSON.parse(raw);
+       if (record && typeof record === "object" && !Array.isArray(record) && (record.recoveryCode || record.error)) {
+         return fail("This looks like a pending or failed delivery. Keep the original headers private and follow the recovery instructions. Do not pay again.");
+       }
+       const fields = ["filename", "sha256", "transaction", "zipBase64"];
+       if (!record || typeof record !== "object" || Array.isArray(record) ||
+           Object.keys(record).length !== fields.length || fields.some(k => typeof record[k] !== "string") ||
+           (raw.match(/:/g) || []).length !== fields.length ||
+           record.filename !== name || record.sha256 !== hash || record.zipBase64.length !== 41532 ||
+           !/^0x[0-9a-fA-F]{64}$/.test(record.transaction) || /^0x0{64}$/.test(record.transaction)) return fail(invalid);
+       const binary = atob(record.zipBase64);
+       if (btoa(binary) !== record.zipBase64) return fail(invalid);
+       bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+     }
+     if (bytes.length !== size) return fail(invalid);
+     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+     if (id !== current) return;
+     if (Array.from(digest, b=>b.toString(16).padStart(2,"0")).join("") !== hash) return fail(invalid);
+     if (!archive) {
+       active = URL.createObjectURL(new Blob([bytes], {type:"application/zip"}));
+       save.href = active;
+       save.hidden = false;
+     }
+     card.setAttribute("data-verified","");
+     choose.textContent = "Check another file";
+     message("good", archive ? "Your ZIP matches. Extract it to a new folder and open START-HERE.txt." : "The file matches. Save the ZIP, extract it to a new folder and open START-HERE.txt.", "✓  SHA-256 matched");
+   } catch {
+     if (id === current) fail("Could not verify this file. Choose the JSON response body from a successful purchase, or the original ZIP. Do not pay again.");
+   }
+ }
+ choose.disabled = false;
+ choose.addEventListener("click", () => pick.click());
+ pick.addEventListener("change", () => {
+   const files = Array.from(pick.files);
+   pick.value = "";
+   if (files.length) check(files);
+ });
+ document.addEventListener("dragover", e => { e.preventDefault(); document.body.dataset.drag = ""; });
+ document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.removeAttribute("data-drag"); });
+ document.addEventListener("drop", e => {
+   e.preventDefault();
+   document.body.removeAttribute("data-drag");
+   check(Array.from(e.dataTransfer?.files || []));
+ });
+ window.addEventListener("pagehide", () => { ++current; clear(); });
+})();
+</script>
+</body>
+</html>

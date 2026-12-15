@@ -1,4 +1,4 @@
-"""Check a CartCheck quote, v1.0 download or test report. Python 3.9+."""
+"""Check free quotes and local downloads for CartCheck and Order Delta. Python 3.9+."""
 import argparse
 import base64
 import hashlib
@@ -9,6 +9,7 @@ import sys
 import zipfile
 import zlib
 from pathlib import Path
+from typing import NamedTuple
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -24,39 +25,70 @@ SIZE = 5955
 LIMIT = 32768
 
 
+class Kit(NamedTuple):
+    name: str
+    endpoint: str
+    details: str
+    price: str
+    filename: str
+    size: int
+    digest: str
+    max_json: int
+
+
+ORDER_DELTA = Kit('Order Delta 1.0', ORIGIN + '/v1/order-delta', ORIGIN + '/v1/order-delta/info',
+                  '15000000', 'Order-Delta-1.0.zip', 31148,
+                  'e21d083a0eea87a9ca6c7cdb825eab1ca092a264aab27bda5ae9dac5aad4cfbb', 65536)
+
+
+def kit(product):
+    # The caller selects a known product. Never trust a URL or output path in a reply.
+    if product == 'order-delta':
+        return ORDER_DELTA
+    if product == 'cartcheck':
+        return Kit('CartCheck 1.0', RESOURCE, ORIGIN + '/v1/info', '100000', ARCHIVE, SIZE, DIGEST, LIMIT)
+    raise ValueError('Unknown product')
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
 
 
-def read_small(stream):
-    data = stream.read(LIMIT + 1)
-    if len(data) > LIMIT:
+def read_small(stream, limit=LIMIT):
+    data = stream.read(limit + 1)
+    if len(data) > limit:
         raise ValueError('Response too large')
     return data
 
 
-def inspect_quote(raw, header):
-    q = json.loads(raw)
-    if not header or len(header) > LIMIT or json.loads(base64.b64decode(header, validate=True)) != q:
+def inspect_quote(raw, header, product='cartcheck'):
+    item = kit(product)
+    q = json.loads(raw, object_pairs_hook=unique)
+    if not header or len(header) > LIMIT:
+        raise ValueError('Missing or oversized quote header')
+    stated = json.loads(base64.b64decode(header, validate=True), object_pairs_hook=unique)
+    if (stated != q or type(q.get('x402Version')) is not int or
+            type(stated.get('x402Version')) is not int):
         raise ValueError('Quote and payment-required header disagree')
-    expected = dict(scheme='exact', network='eip155:8453', amount='100000', asset=USDC,
+    expected = dict(scheme='exact', network='eip155:8453', amount=item.price, asset=USDC,
                     payTo=MERCHANT, maxTimeoutSeconds=120, extra=dict(name='USD Coin', version='2'))
-    if (q['x402Version'] != 2 or q['resource']['url'] != RESOURCE or
+    if (q['x402Version'] != 2 or q['resource']['url'] != item.endpoint or
             q['resource']['mimeType'] != 'application/json' or q['accepts'] != [expected]):
         raise ValueError('Unrecognized offer')
     return expected
 
 
-def quote():
+def quote(product='cartcheck'):
+    item = kit(product)
     try:
-        with build_opener(NoRedirect()).open(RESOURCE, timeout=20):
+        with build_opener(NoRedirect()).open(item.endpoint, timeout=20):
             raise ValueError('Expected an unsigned HTTP 402 quote')
     except HTTPError as response:
         with response:
             if response.code != 402:
                 raise ValueError('No quote')
-            return inspect_quote(read_small(response), response.headers.get('Payment-Required'))
+            return inspect_quote(read_small(response), response.headers.get('Payment-Required'), product)
 
 
 def unique(pairs):
@@ -85,23 +117,28 @@ def inspect_invoice(data):
     return amount
 
 
-def verify_bytes(data):
-    if len(data) != SIZE or hashlib.sha256(data).hexdigest() != DIGEST:
-        raise ValueError('File differs from CartCheck 1.0')
+def verify_bytes(data, product='cartcheck'):
+    item = kit(product)
+    if len(data) != item.size or hashlib.sha256(data).hexdigest() != item.digest:
+        raise ValueError('File differs from ' + item.name)
     return data
 
 
-def decode_delivery(raw):
+def decode_delivery(raw, product='cartcheck'):
+    item = kit(product)
+    if len(raw) > item.max_json:
+        raise ValueError('Delivery too large')
     delivery = json.loads(raw, object_pairs_hook=unique)
     if delivery.get('network') == 'nano:mainnet':
-        valid = (re.fullmatch(r'[0-9a-fA-F]{64}', delivery['transaction']) and
+        valid = (product == 'cartcheck' and re.fullmatch(r'[0-9a-fA-F]{64}', delivery['transaction']) and
                  re.fullmatch(r'3999999[0-9]{23}', delivery['amount_raw']))
     else:
         valid = (delivery.get('network', 'eip155:8453') == 'eip155:8453' and
-                 re.fullmatch(r'0x[0-9a-fA-F]{64}', delivery['transaction']))
-    if delivery['filename'] != ARCHIVE or delivery['sha256'] != DIGEST or not valid:
+                 re.fullmatch(r'0x[0-9a-fA-F]{64}', delivery['transaction']) and
+                 int(delivery['transaction'], 16) != 0)
+    if delivery['filename'] != item.filename or delivery['sha256'] != item.digest or not valid:
         raise ValueError('Incomplete delivery')
-    return verify_bytes(base64.b64decode(delivery['zipBase64'], validate=True))
+    return verify_bytes(base64.b64decode(delivery['zipBase64'], validate=True), product)
 
 
 def save_private(data, dest):
@@ -109,8 +146,8 @@ def save_private(data, dest):
         f.write(data)
 
 
-def save_verified(data, dest):
-    verify_bytes(data)
+def save_verified(data, dest, product='cartcheck'):
+    verify_bytes(data, product)
     save_private(data, dest)
 
 
@@ -214,7 +251,7 @@ def status_command(path):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
-    sub.add_parser('quote', help='Read the free quote. No wallet or payment.')
+    free = sub.add_parser('quote', help='Read the free quote. No wallet or payment.')
     invoice = sub.add_parser('nano-invoice', help='Check a private Nano invoice offline')
     invoice.add_argument('file', type=Path)
     bill = sub.add_parser('nano-quote', help='Save a fresh quote in a private file. No payment.')
@@ -229,8 +266,13 @@ def run():
     status.add_argument('file', type=Path, help='CartCheck report.zip or report.json')
     save = sub.add_parser('save', help='Validate the local HTTP 200 JSON response and write the ZIP')
     save.add_argument('file', type=Path)
-    save.add_argument('--out', type=Path, default=Path(ARCHIVE))
+    save.add_argument('--out', type=Path, help='New output file. Defaults to the chosen product filename.')
+    for command in (free, save, check):
+        command.add_argument('--product', choices=('cartcheck', 'order-delta'), default='cartcheck',
+                             help='Which product to expect. Defaults to cartcheck.')
     opt = parser.parse_args()
+    product = getattr(opt, 'product', 'cartcheck')
+    item = kit(product)
     if opt.command == 'status':
         sys.exit(status_command(opt.file))
     if opt.command == 'nano-quote':
@@ -240,13 +282,16 @@ def run():
         print('Integer raw', raw)
         return
     if opt.command == 'quote':
-        payment = quote()
-        print('HTTP 402  |  Base mainnet  |  0.10 USDC  |  No payment submitted')
+        payment = quote(product)
+        cents = int(item.price) // 10000
+        print(f'HTTP 402  |  Base mainnet  |  {cents // 100}.{cents % 100:02d} USDC  |  No payment submitted')
+        print('Product', item.name)
         print('Recipient', payment['payTo'])
-        print('Product details', ORIGIN + '/v1/info')
+        print('Product details', item.details)
         return
     with opt.file.open('rb') as f:
-        data = read_small(f)
+        limit = {'save': item.max_json, 'verify': item.size}.get(opt.command, LIMIT)
+        data = read_small(f, limit)
     if opt.command == 'nano-invoice':
         raw = inspect_invoice(data)
         print('Nano mainnet  |  0.' + raw + ' XNO  |  Offline check only')
@@ -260,11 +305,12 @@ def run():
             sys.exit(problem)
         print('Saved', opt.out)
     elif opt.command == 'save':
-        save_verified(decode_delivery(data), opt.out)
-        print('Saved', opt.out)
+        dest = opt.out or Path(item.filename)
+        save_verified(decode_delivery(data, product), dest, product)
+        print('Saved', dest)
     else:
-        verify_bytes(data)
-    print('Verified CartCheck 1.0', SIZE, 'bytes', DIGEST)
+        verify_bytes(data, product)
+    print('Verified', item.name, item.size, 'bytes', item.digest)
 
 
 if __name__ == '__main__':
