@@ -4,7 +4,9 @@
 
 **Have a JSON receipt or ZIP?** [Download the free offline checker](https://cartcheck-lab.blue-goby-6149.chatgpt.site/open-delivery.html) or save [open-delivery.html](open-delivery.html) from this repository. Open it in a desktop browser. Select your JSON receipt and choose **Save verified ZIP**, or check a ZIP you already have. The checker works locally without an account or a wallet.
 
-The free tools verify an existing download. The apps that analyze your own data are sold separately.
+**Before you buy**, [check two columns of order IDs for free](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-ids.html). Paste the IDs only, without headers or customer details. The comparison runs in your browser and accepts up to 10,000 rows per list.
+
+If one order has two item rows in the store export and three shipment rows in the second export, merging on its ID alone produces six rows. Choose **Try an example** and select `#009` to see the source lines. Group each export to one row per order before comparing amounts. The free ID check preserves leading zeros and treats `008` and `8` as different orders.
 
 ## Order Delta for CSV reconciliation
 
