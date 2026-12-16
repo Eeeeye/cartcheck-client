@@ -141,6 +141,13 @@ Try `python3 cartcheck_client.py status examples/report.json` without a purchase
 
 For a separate test involving shipping thresholds, try the [six free CartCheck Cases rows](https://cartcheck-cases.worker.beacon.host/). The example shows how a one-cent difference in the discount changes shipping by $5.99. This optional API is separate from the Python archive.
 
+## Python field guides
+
+These optional OpenTelemetry examples run offline on synthetic data. Each guide includes the code, expected output and regression tests.
+
+- [Why a six-row join can hide seven unmatched IDs](guides/join-metrics.md)
+- [How to trace two HTTP 402 quotes with different outcomes](guides/trace-quotes.md)
+
 ## Support
 
 For help, [open an issue](https://github.com/Eeeeye/cartcheck-client/issues/new) with your Python version, command name and redacted error. Keep signed payment headers, private keys, recovery codes, delivery JSON, ZIPs and customer screenshots out of public issues.
