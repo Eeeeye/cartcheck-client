@@ -1,10 +1,24 @@
 # CartCheck and Order Delta
 
+| What are you checking? | Start here |
+| --- | --- |
+| An order is missing or appears twice | [Compare two lists of order IDs for free](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-ids.html) in your browser. Try the example before using your own IDs. |
+| Two exports disagree on refunds | [Find the missing $25 refund in the demo](https://cartcheck-lab.blue-goby-6149.chatgpt.site/compare.html). The [offline CSV toolkit](#order-delta-for-csv-reconciliation) costs 15 USDC. |
+| A Shopify sale link shows the wrong price | [See why a £29 item opens at £39](https://cartcheck-lab.blue-goby-6149.chatgpt.site/variant.html) · [中文示例](https://cartcheck-lab.blue-goby-6149.chatgpt.site/variant-zh.html) |
+
+**Shopify price check** · [Ask about your product](https://cartcheck-lab.blue-goby-6149.chatgpt.site/price-request.html) · [中文询价](https://cartcheck-lab.blue-goby-6149.chatgpt.site/price-request-zh.html)
+
+The inquiry is free. Share only public product details. Save the private link to read the reply before it expires in seven days. A **US$39** report covers one store, one market, one product template and up to five variants. You get a price comparison, steps to reproduce each issue and supporting evidence. Fixes require a separate quote.
+
+## Order recovery
+
 **Already bought Order Delta?** For a browser purchase, [reopen the order](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-download.html) in the same browser profile on the same device within seven days. Choose **Check original order**. This lookup needs no wallet signature. If you may have paid, do not approve a second payment.
 
 **Have a JSON receipt or ZIP?** [Download the free offline checker](https://cartcheck-lab.blue-goby-6149.chatgpt.site/open-delivery.html) or save [open-delivery.html](open-delivery.html) from this repository. Open it in a desktop browser. Select your JSON receipt and choose **Save verified ZIP**, or check a ZIP you already have. The checker works locally without an account or a wallet.
 
-**Before you buy**, [check two columns of order IDs for free](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-ids.html). Paste the IDs only, without headers or customer details. The comparison runs in your browser and accepts up to 10,000 rows per list.
+## Free order ID check
+
+[Paste the two ID columns](https://cartcheck-lab.blue-goby-6149.chatgpt.site/order-ids.html) without headers or customer details. The comparison runs in your browser and accepts up to 10,000 rows per list.
 
 If one order has two item rows in the store export and three shipment rows in the second export, merging on its ID alone produces six rows. Choose **Try an example** and select `#009` to see the source lines. Group each export to one row per order before comparing amounts. The free ID check preserves leading zeros and treats `008` and `8` as different orders.
 
@@ -147,6 +161,11 @@ These optional OpenTelemetry examples run offline on synthetic data. Each guide 
 
 - [Why a six-row join can hide seven unmatched IDs](guides/join-metrics.md)
 - [How to trace two HTTP 402 quotes with different outcomes](guides/trace-quotes.md)
+
+## More examples
+
+- [Choose a duplicate key for a six-row contact import](guides/contact-keys.md) · Node.js
+- [数量を変えたら、M が S に変わった](guides/cart-ja.md) · Japanese cart test with a Chinese retest note and runnable JavaScript
 
 ## Support
 
